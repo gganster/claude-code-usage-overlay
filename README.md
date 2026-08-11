@@ -40,22 +40,6 @@ npm run build      # bundle dans out/
 npm run dist       # installeur Windows (NSIS) dans dist/
 ```
 
-## Publier une version
-
-La CI (`.github/workflows/release.yml`) se déclenche **uniquement** au push d'un tag
-`vX.Y.Z`, et refuse le build si ce tag ne pointe pas sur un commit de `main`.
-
-```bash
-git tag v1.2.0
-git push origin v1.2.0
-```
-
-Le workflow injecte la version du tag dans `package.json` (le tag fait foi, aucun
-commit en retour), build l'installeur NSIS x64 et le publie dans la
-[release GitHub](https://github.com/gganster/claude-code-usage-overlay/releases)
-correspondante : `claude-usage-overlay-1.2.0-setup.exe`, son `.blockmap` et le
-`latest.yml` que lisent les instances déjà installées.
-
 ## Mises à jour automatiques
 
 L'application installée interroge les releases du dépôt via `electron-updater` :
