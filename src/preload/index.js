@@ -17,7 +17,16 @@ const api = {
   getShowOverlay: () => ipcRenderer.invoke('settings:get-show-overlay'),
   setShowOverlay: (value) => ipcRenderer.invoke('settings:set-show-overlay', value),
   openSettings: () => ipcRenderer.send('settings:open'),
-  closeSettings: () => ipcRenderer.send('settings:close')
+  closeSettings: () => ipcRenderer.send('settings:close'),
+  // Updates
+  getVersion: () => ipcRenderer.invoke('app:get-version'),
+  getUpdateStatus: () => ipcRenderer.invoke('updates:get-status'),
+  checkForUpdates: () => ipcRenderer.send('updates:check'),
+  onUpdateStatus: (callback) => {
+    const listener = (_event, data) => callback(data)
+    ipcRenderer.on('updates:status', listener)
+    return () => ipcRenderer.removeListener('updates:status', listener)
+  }
 }
 
 if (process.contextIsolated) {

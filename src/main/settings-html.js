@@ -34,6 +34,11 @@ export const SETTINGS_HTML = `<!doctype html>
   input:checked + .slider { background: #10b981; }
   input:checked + .slider::before { transform: translateX(19px); }
   .divider { height: 1px; background: rgba(255,255,255,0.07); }
+  .btn { -webkit-app-region: no-drag; flex: none; padding: 6px 12px; border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 7px; background: rgba(255,255,255,0.06); color: #ececf1; font-size: 11.5px;
+    font-family: inherit; cursor: pointer; transition: background .15s, opacity .15s; }
+  .btn:hover:not(:disabled) { background: rgba(255,255,255,0.12); }
+  .btn:disabled { opacity: .45; cursor: default; }
   .info { display: flex; flex-direction: column; gap: 7px; font-size: 10.5px; color: #8b8b98; }
   .info > div { display: flex; justify-content: space-between; }
   .info b { color: #b9b9c6; font-weight: 500; }
@@ -67,10 +72,18 @@ export const SETTINGS_HTML = `<!doctype html>
         </label>
       </div>
       <div class="divider"></div>
+      <div class="row">
+        <div>
+          <div class="row-title">Mises à jour</div>
+          <div class="row-sub" id="update-status">Vérification au démarrage, puis toutes les 6 h.</div>
+        </div>
+        <button class="btn" id="check-updates">Vérifier</button>
+      </div>
+      <div class="divider"></div>
       <div class="info">
         <div><span>Source des données</span><b>API /usage (live)</b></div>
         <div><span>Rafraîchissement</span><b>toutes les 60 s</b></div>
-        <div><span>Version</span><b>1.1.0</b></div>
+        <div><span>Version</span><b id="version">…</b></div>
       </div>
     </div>
   </div>
@@ -88,6 +101,29 @@ export const SETTINGS_HTML = `<!doctype html>
       const state = await window.overlay.setShowOverlay(so.checked)
       so.checked = !!state
     })
+
+    const upStatus = document.getElementById('update-status')
+    const upBtn = document.getElementById('check-updates')
+    const IDLE_TEXT = 'Vérification au démarrage, puis toutes les 6 h.'
+
+    function renderUpdate(s) {
+      if (!s) return
+      const busy = s.state === 'checking' || s.state === 'downloading'
+      upBtn.disabled = busy
+      if (s.state === 'checking') upStatus.textContent = 'Recherche en cours…'
+      else if (s.state === 'downloading') upStatus.textContent = 'Téléchargement… ' + (s.percent || 0) + ' %'
+      else if (s.state === 'available' || s.state === 'declined') upStatus.textContent = 'Version ' + s.version + ' disponible.'
+      else if (s.state === 'downloaded') upStatus.textContent = 'Version ' + s.version + ' prête à installer.'
+      else if (s.state === 'up-to-date') upStatus.textContent = 'Application à jour.'
+      else if (s.state === 'dev') upStatus.textContent = 'Indisponible en développement.'
+      else if (s.state === 'error') upStatus.textContent = 'Vérification impossible.'
+      else upStatus.textContent = IDLE_TEXT
+    }
+
+    window.overlay.getVersion().then((v) => { document.getElementById('version').textContent = v })
+    window.overlay.getUpdateStatus().then(renderUpdate)
+    window.overlay.onUpdateStatus(renderUpdate)
+    upBtn.addEventListener('click', () => window.overlay.checkForUpdates())
   </script>
 </body>
 </html>`

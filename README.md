@@ -40,6 +40,46 @@ npm run build      # bundle dans out/
 npm run dist       # installeur Windows (NSIS) dans dist/
 ```
 
+## Publier une version
+
+La CI (`.github/workflows/release.yml`) se déclenche **uniquement** au push d'un tag
+`vX.Y.Z`, et refuse le build si ce tag ne pointe pas sur un commit de `main`.
+
+```bash
+git tag v1.2.0
+git push origin v1.2.0
+```
+
+Le workflow injecte la version du tag dans `package.json` (le tag fait foi, aucun
+commit en retour), build l'installeur NSIS x64 et le publie dans la
+[release GitHub](https://github.com/gganster/claude-code-usage-overlay/releases)
+correspondante : `claude-usage-overlay-1.2.0-setup.exe`, son `.blockmap` et le
+`latest.yml` que lisent les instances déjà installées.
+
+## Mises à jour automatiques
+
+L'application installée interroge les releases du dépôt via `electron-updater` :
+10 s après le démarrage, puis toutes les 6 h. Le dépôt étant public, aucun token
+n'est nécessaire.
+
+Rien n'est téléchargé sans accord : une nouvelle version ouvre une boîte de
+dialogue **Télécharger / Plus tard**, puis, une fois le téléchargement fini,
+**Redémarrer maintenant / Plus tard** (dans ce dernier cas l'installation a lieu
+à la prochaine fermeture). Une version refusée n'est plus reproposée par les
+vérifications automatiques.
+
+La vérification manuelle se fait depuis le menu tray (**Rechercher des mises à
+jour…**) ou le bouton **Vérifier** de la fenêtre Réglages ; elle signale aussi
+l'absence de mise à jour et les erreurs, que les vérifications de fond taisent.
+
+> En mode « tray sans overlay », aucune fenêtre n'est à l'écran pour porter la
+> boîte de dialogue — Windows la laisserait clignoter dans la barre des tâches
+> sans jamais la mettre au premier plan. La fenêtre **Réglages** est donc ouverte
+> pour l'accueillir.
+
+> En développement (`npm run dev`) la recherche est désactivée : elle n'a de sens
+> que sur l'application installée.
+
 ## Contrôles
 
 - **Glisser** la carte pour la déplacer.

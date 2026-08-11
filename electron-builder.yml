@@ -5,7 +5,20 @@ directories:
   buildResources: build
 files:
   - out/**/*
+  - node_modules/**/*
   - package.json
+# GitHub Releases doubles as the update feed: the workflow uploads the installer
+# plus latest.yml here, and electron-updater reads them back from the same repo.
+publish:
+  provider: github
+  owner: gganster
+  repo: claude-code-usage-overlay
+  # Not "draft" (the default): a draft release is invisible to electron-updater,
+  # so clients would never see the new version.
+  releaseType: release
+# No spaces: GitHub turns them into dots in release asset names, which would
+# break the filename resolution done from latest.yml.
+artifactName: ${name}-${version}-setup.${ext}
 win:
   icon: build/icon.png
   target:

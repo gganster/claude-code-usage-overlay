@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { getUsage } from './usage.js'
 import { SETTINGS_HTML } from './settings-html.js'
 import { readSettings, writeSettings } from './store.js'
+import { initUpdater, checkForUpdates, stopUpdater } from './updater.js'
 
 const POLL_INTERVAL = 60 * 1000
 const MARGIN = 16
@@ -22,6 +23,7 @@ let polling = false
 let showOverlay = true
 let userMoved = false
 let programmaticMove = false
+let updateStatus = { state: 'idle', current: null }
 
 function positionBottomRight(win) {
   const { workArea } = screen.getPrimaryDisplay()
@@ -147,6 +149,45 @@ function updateTray() {
   if (tray) tray.setToolTip(trayTooltip(lastUsage))
 }
 
+// Update dialogs are parented to a visible window so they inherit its
+// always-on-top level — otherwise Windows leaves them blinking in the taskbar,
+// since this app never holds the foreground.
+function visibleWindow() {
+  if (settingsWindow && !settingsWindow.isDestroyed() && settingsWindow.isVisible()) {
+    return settingsWindow
+  }
+  if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible()) {
+    return mainWindow
+  }
+  return null
+}
+
+// In tray-only mode nothing is on screen, so Settings is surfaced to host the
+// dialog — it is also where the update status is shown.
+function dialogParent() {
+  const visible = visibleWindow()
+  if (visible) return visible
+  return new Promise((resolve) => {
+    openSettings()
+    const win = settingsWindow
+    if (!win || win.isDestroyed()) return resolve(null)
+    if (win.isVisible()) return resolve(win)
+    const done = () => resolve(win.isDestroyed() ? null : win)
+    win.once('show', done)
+    setTimeout(done, 3000)
+  })
+}
+
+// The Settings window mounts after a check may already have run, so the last
+// status is kept and replayed on demand (same idea as 'usage:get').
+function onUpdateStatus(status) {
+  updateStatus = status
+  console.log(`[update] ${status.state}${status.version ? ` v${status.version}` : ''}`)
+  if (settingsWindow && !settingsWindow.isDestroyed()) {
+    settingsWindow.webContents.send('updates:status', status)
+  }
+}
+
 // Toggle the floating overlay while keeping the tray icon resident.
 function setShowOverlay(value) {
   showOverlay = !!value
@@ -172,7 +213,7 @@ function openSettings() {
   }
   settingsWindow = new BrowserWindow({
     width: 360,
-    height: 264,
+    height: 330,
     frame: false,
     transparent: true,
     resizable: false,
@@ -230,6 +271,10 @@ function buildTrayMenu() {
     },
     { label: 'Rafraîchir maintenant', click: () => pollAndSend() },
     {
+      label: 'Rechercher des mises à jour…',
+      click: () => checkForUpdates({ silent: false })
+    },
+    {
       label: 'Recentrer en bas à droite',
       click: () => {
         userMoved = false
@@ -281,6 +326,12 @@ app.whenReady().then(() => {
   if (showOverlay) createWindow()
   createTray()
   startPolling()
+  initUpdater({ onStatus: onUpdateStatus, getParentWindow: dialogParent })
+
+  // Gated self-check: run one update check immediately and report the outcome.
+  if (process.env.OVERLAY_CHECK === 'updates') {
+    checkForUpdates({ silent: false })
+  }
   // With the overlay hidden there's no renderer 'did-finish-load' to trigger the
   // first fetch, so kick one off here to populate the tray tooltip.
   if (!showOverlay) pollAndSend()
@@ -314,6 +365,9 @@ ipcMain.on('settings:open', () => openSettings())
 ipcMain.on('settings:close', () => {
   if (settingsWindow && !settingsWindow.isDestroyed()) settingsWindow.close()
 })
+ipcMain.handle('app:get-version', () => app.getVersion())
+ipcMain.handle('updates:get-status', () => updateStatus)
+ipcMain.on('updates:check', () => checkForUpdates({ silent: false }))
 ipcMain.on('usage:refresh', () => pollAndSend())
 ipcMain.on('app:quit', () => app.quit())
 ipcMain.on('overlay:set-ignore-mouse-events', (event, ignore, opts) => {
@@ -324,4 +378,7 @@ ipcMain.on('overlay:set-ignore-mouse-events', (event, ignore, opts) => {
 // Tray-resident app: keep running with no visible windows so the tray tooltip
 // stays live even when the overlay is hidden. Quit is explicit (tray "Quitter").
 app.on('window-all-closed', () => {})
-app.on('before-quit', stopPolling)
+app.on('before-quit', () => {
+  stopPolling()
+  stopUpdater()
+})

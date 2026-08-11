@@ -1,0 +1,63 @@
+name: Release
+
+# Le seul déclencheur : le push d'un tag de version. Aucun build sur les pushes
+# de branche — la garde ci-dessous refuse en plus tout tag qui ne pointe pas sur
+# un commit de main.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Vérifier que le tag pointe sur un commit de main
+        shell: bash
+        run: |
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Le tag $GITHUB_REF_NAME ne pointe pas sur un commit de main — build annulé."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Cache des binaires Electron
+        uses: actions/cache@v4
+        with:
+          path: ~\AppData\Local\electron
+          key: win-electron-${{ hashFiles('package-lock.json') }}
+
+      - run: npm ci
+
+      # Le tag fait foi : la version qu'il porte est injectée dans package.json
+      # (sans commit), pour que l'exe, latest.yml et app.getVersion() concordent.
+      - name: Aligner la version sur le tag
+        shell: bash
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)*$'; then
+            echo "::error::Tag invalide : $GITHUB_REF_NAME (format attendu : vX.Y.Z)"
+            exit 1
+          fi
+          npm version "$VERSION" --no-git-tag-version --allow-same-version
+          echo "Version publiée : $VERSION"
+
+      - run: npm run build
+
+      - name: Publier l'installeur dans la release GitHub
+        run: npx electron-builder --win --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
