@@ -137,6 +137,10 @@ body,
 }
 
 .track {
+  /* Carries the pace tooltip, and a drag region gets no mouse events at all — so it
+     has to opt out. Two 6px strips is a negligible loss of draggable surface. */
+  -webkit-app-region: no-drag;
+  position: relative;
   height: 6px;
   background: var(--track);
   border-radius: 4px;
@@ -147,6 +151,21 @@ body,
   height: 100%;
   border-radius: 4px;
   transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Elapsed time inside the quota window. Read against the fill's edge it tells the
+   user whether they burn quota faster than the clock. The light ring is what makes
+   it readable at >= 90 %, where the fill itself turns red and a bare red tick — or
+   one merely outlined in black — sinks into it. */
+.pace {
+  position: absolute;
+  top: 0;
+  width: 2px;
+  height: 100%;
+  border-radius: 1px;
+  background: #ff2d55;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.85);
+  transition: left 0.5s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .gauge-foot {

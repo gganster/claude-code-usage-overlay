@@ -10,6 +10,11 @@ const PAYLOAD_FILE = join(CLAUDE_DIR, 'scripts', 'statusline', 'data', 'last_pay
 const USAGE_URL = 'https://api.anthropic.com/api/oauth/usage'
 const CC_VERSION = '2.1.201'
 const STALE_MS = 2 * 60 * 1000
+// Window lengths live here, next to the API shape they describe: the endpoint only
+// reports when a window resets, so its start — and therefore how far along it is —
+// can only be derived from a length. The renderer must not have to guess it.
+const FIVE_HOUR_MS = 5 * 60 * 60 * 1000
+const SEVEN_DAY_MS = 7 * 24 * 60 * 60 * 1000
 const FETCH_TIMEOUT_MS = 10 * 1000
 
 function toEpochMs(value) {
@@ -21,13 +26,13 @@ function toEpochMs(value) {
 
 // Returns null utilization/remaining when the raw value is absent, so the UI can
 // show "indisponible" instead of a misleading full-quota bar for missing data.
-function normWindow(utilRaw, resetsAt) {
+function normWindow(utilRaw, resetsAt, windowMs) {
   const num = Number(utilRaw)
   if (utilRaw == null || Number.isNaN(num)) {
-    return { utilization: null, remaining: null, resetsAt: toEpochMs(resetsAt) }
+    return { utilization: null, remaining: null, resetsAt: toEpochMs(resetsAt), windowMs }
   }
   const utilization = Math.max(0, Math.min(100, Math.round(num)))
-  return { utilization, remaining: 100 - utilization, resetsAt: toEpochMs(resetsAt) }
+  return { utilization, remaining: 100 - utilization, resetsAt: toEpochMs(resetsAt), windowMs }
 }
 
 // Read-only. Errors are mapped to coarse codes so no file content (which may embed
@@ -79,8 +84,8 @@ async function fetchFromApi() {
     source: 'api',
     stale: false,
     fetchedAt: Date.now(),
-    fiveHour: normWindow(five.utilization, five.resets_at),
-    sevenDay: normWindow(seven.utilization, seven.resets_at)
+    fiveHour: normWindow(five.utilization, five.resets_at, FIVE_HOUR_MS),
+    sevenDay: normWindow(seven.utilization, seven.resets_at, SEVEN_DAY_MS)
   }
 }
 
@@ -107,8 +112,8 @@ async function fetchFromCache() {
     source: 'cache',
     stale: ts ? Date.now() - ts > STALE_MS : true,
     fetchedAt: ts || Date.now(),
-    fiveHour: normWindow(five.utilization, five.resets_at),
-    sevenDay: normWindow(seven.utilization, seven.resets_at)
+    fiveHour: normWindow(five.utilization, five.resets_at, FIVE_HOUR_MS),
+    sevenDay: normWindow(seven.utilization, seven.resets_at, SEVEN_DAY_MS)
   }
 }
 
@@ -134,8 +139,8 @@ async function fetchFromPayload() {
     source: 'payload',
     stale: true,
     fetchedAt: Date.now(),
-    fiveHour: normWindow(five.used_percentage, five.resets_at),
-    sevenDay: normWindow(seven.used_percentage, seven.resets_at)
+    fiveHour: normWindow(five.used_percentage, five.resets_at, FIVE_HOUR_MS),
+    sevenDay: normWindow(seven.used_percentage, seven.resets_at, SEVEN_DAY_MS)
   }
 }
 

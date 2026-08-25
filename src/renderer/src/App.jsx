@@ -66,8 +66,8 @@ export default function App() {
 
       {ok && (
         <>
-          <QuotaGauge label="Session" sub="5 h" data={usage.fiveHour} />
-          <QuotaGauge label="Semaine" sub="7 j" data={usage.sevenDay} />
+          <QuotaGauge label="Session" sub="5 h" data={usage.fiveHour} fetchedAt={usage.fetchedAt} />
+          <QuotaGauge label="Semaine" sub="7 j" data={usage.sevenDay} fetchedAt={usage.fetchedAt} />
           <div className="card-footer">
             <span className={`src src-${usage.source}`}>{sourceLabel(usage.source)}</span>
             <span className="ago">

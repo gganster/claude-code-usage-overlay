@@ -101,3 +101,15 @@ hors du widget : les cases à cocher du menu tray, et la fenêtre **Réglages**.
 La barre représente le **quota consommé** (même convention que claude.ai / Claude
 Desktop) : elle se remplit au fur et à mesure de l'usage. La couleur passe du vert à
 l'ambre (≥70 %) puis au rouge (≥90 %).
+
+Un **repère vertical rouge** marque la progression **temporelle** de la fenêtre : la part
+du temps déjà écoulée entre l'ouverture du quota et sa réinitialisation. Comparé au
+remplissage de la barre, il indique le rythme de consommation :
+
+- remplissage **à gauche** du repère → **sous-consommation** (le quota dure plus longtemps
+  que la fenêtre) ;
+- remplissage **à droite** du repère → **sur-consommation** (le quota s'épuisera avant la
+  réinitialisation).
+
+> L'API n'expose que l'instant de réinitialisation (`resets_at`) ; le début de fenêtre est
+> déduit en retranchant sa durée fixe (5 h ou 7 j).

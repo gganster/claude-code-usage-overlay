@@ -44,6 +44,15 @@ badge de l'UI, `stale` déclenche la mention « cache ». Une fenêtre dont la v
 donne `utilization: null` (affiché « indisponible ») plutôt que 0, pour ne pas faire croire à un
 quota intact.
 
+`normWindow` joint aussi `windowMs` (5 h / 7 j) à chaque fenêtre : l'API ne publie que `resets_at`,
+donc le début de fenêtre — et le repère de progression temporelle qui en découle — se déduit de
+`resets_at - windowMs`. Cette durée reste dans le main avec le reste de la forme de l'API ; le
+renderer ne doit pas la redeviner. `timeProgress()` applique la même règle que `utilization: null`
+et renvoie `null` (repère masqué) dès que les données ne décrivent plus une fenêtre vivante —
+`resets_at` déjà passé, ou plus éloigné que `windowMs` — au lieu de bloquer le repère sur 0 ou 100 %.
+Il se calcule sur `fetchedAt`, jamais sur `Date.now()` : comparer une horloge vivante à une mesure
+figée dériverait toujours vers « sous-consommation » quand le cache est justement périmé.
+
 **Cycle de données** : le main poll toutes les 60 s et pousse `usage:update`. Le renderer, au
 montage, appelle aussi `usage:get` pour récupérer la dernière valeur connue — sans ce pull, un
 push émis avant l'attachement du listener laisserait l'UI bloquée sur « Chargement… ». Le même
